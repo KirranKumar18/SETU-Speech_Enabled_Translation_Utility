@@ -1,31 +1,150 @@
-import os
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import logging
-from typing import Optional, List
+import os
+from typing import Optional, List, Dict, Any, Tuple
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from app.cache.audio_cache import (
     save_announcement,
-    save_cached_audio,
+    save_cached_audios_batch,
     list_all_announcements,
-    get_cached_audio,
-    find_announcement_by_transcript
+    find_announcement_by_transcript,
+    find_any_cached_translations_by_transcript,
 )
 from app.pipeline.transcribe import transcribe_audio_bytes
-from app.pipeline.translate import translate_text, translate_to_all_supported_languages
+from app.pipeline.translate import translate_text
 from app.pipeline.synthesize import synthesize_speech
 from app.config import settings
 
 logger = logging.getLogger("setu.routes.announcements")
 
+TARGET_INDIC_LANGUAGES = ["hi", "ta", "te", "kn", "mr", "bn", "gu", "ml", "pa"]
+
 # In-memory set of transcript hashes currently being processed to prevent
 # concurrent duplicate work when rapid polls arrive at the same time
 _processing_lock = set()
 
+
 def _transcript_hash(text: str) -> str:
     """Return a stable hash for a normalized transcript string."""
     return hashlib.sha256(text.strip().lower().encode("utf-8")).hexdigest()[:32]
+
+
+def _build_cached_result_item(
+    lang_code: str, translated_text: str, rel_audio_path: str, engine_used: str
+) -> Dict[str, Any]:
+    """Build a uniform API response entry for a translated and synthesized language."""
+    return {
+        "language_code": lang_code,
+        "language_name": settings.SUPPORTED_LANGUAGES.get(lang_code, lang_code.upper()),
+        "translated_text": translated_text,
+        "audio_url": f"{settings.BASE_URL}/static/{rel_audio_path}",
+        "audio_file_path": rel_audio_path,
+        "synthesis_engine": engine_used,
+    }
+
+
+def _process_and_cache_announcement(
+    station_code: str,
+    platform_number: str,
+    transcript: str,
+    source_language: str = "en",
+    is_alert: bool = False,
+    alert_priority: str = "NORMAL",
+) -> Tuple[Dict[str, Any], bool]:
+    """
+    Translate and synthesize an announcement across all supported languages concurrently,
+    reusing cross-station cached translations when available and persisting in a single DB batch.
+    """
+    src_lang = (source_language or "en").strip().lower()
+    reusable = find_any_cached_translations_by_transcript(transcript, src_lang)
+
+    announcement = save_announcement(
+        station_code=station_code,
+        platform_number=platform_number,
+        original_transcript=transcript,
+        source_language=src_lang,
+        is_alert=is_alert,
+        alert_priority=alert_priority,
+    )
+
+    cached_results: List[Dict[str, Any]] = []
+    from_cache = False
+
+    if reusable:
+        from_cache = True
+        save_cached_audios_batch(announcement.id, station_code, platform_number, reusable)
+        cached_results = [
+            _build_cached_result_item(
+                item["language_code"],
+                item["translated_text"],
+                item["audio_file_path"],
+                item["synthesis_engine"],
+            )
+            for item in reusable
+        ]
+    else:
+        target_langs = list(TARGET_INDIC_LANGUAGES)
+        if src_lang != "en" and "en" not in target_langs:
+            target_langs.insert(0, "en")
+        if src_lang not in target_langs:
+            target_langs.append(src_lang)
+
+        def _translate_and_synthesize(lang_code: str) -> Optional[Dict[str, Any]]:
+            try:
+                translated_text = (
+                    transcript
+                    if lang_code == src_lang
+                    else translate_text(transcript, target_lang=lang_code, source_lang=src_lang)
+                )
+                rel_audio_path, engine_used = synthesize_speech(
+                    text=translated_text,
+                    station_code=station_code,
+                    platform_number=platform_number,
+                    language_code=lang_code,
+                )
+                return {
+                    "language_code": lang_code,
+                    "translated_text": translated_text,
+                    "audio_file_path": rel_audio_path,
+                    "synthesis_engine": engine_used,
+                }
+            except Exception as exc:
+                logger.error(f"Failed processing language '{lang_code}': {exc}")
+                return None
+
+        batch_entries: List[Dict[str, str]] = []
+        with ThreadPoolExecutor(max_workers=len(target_langs)) as executor:
+            futures = {lang: executor.submit(_translate_and_synthesize, lang) for lang in target_langs}
+            for lang in target_langs:
+                item = futures[lang].result()
+                if item:
+                    batch_entries.append(item)
+                    cached_results.append(
+                        _build_cached_result_item(
+                            item["language_code"],
+                            item["translated_text"],
+                            item["audio_file_path"],
+                            item["synthesis_engine"],
+                        )
+                    )
+
+        save_cached_audios_batch(announcement.id, station_code, platform_number, batch_entries)
+
+    payload = {
+        "id": announcement.id,
+        "station_code": announcement.station_code,
+        "platform_number": announcement.platform_number,
+        "original_transcript": announcement.original_transcript,
+        "source_language": announcement.source_language,
+        "is_alert": is_alert,
+        "alert_priority": alert_priority,
+        "cached_translations": cached_results,
+    }
+    return payload, from_cache
 
 router = APIRouter(prefix="/api/announcements", tags=["announcements"])
 
@@ -66,7 +185,9 @@ async def upload_announcement(
         try:
             contents = await audio_file.read()
             if len(contents) > 0:
-                stt_res = transcribe_audio_bytes(contents, filename=f"upload_{audio_file.filename}")
+                stt_res = await run_in_threadpool(
+                    transcribe_audio_bytes, contents, f"upload_{audio_file.filename}"
+                )
                 final_transcript = stt_res.get("text", "").strip()
         except Exception as e:
             logger.error(f"Error processing audio upload STT: {e}")
@@ -89,65 +210,19 @@ async def upload_announcement(
 
     logger.info(f"Processing announcement for {station_code} P{platform_number}: '{final_transcript}'")
 
-    # 1. Save original announcement record in SQLite DB
-    announcement = save_announcement(
-        station_code=station_code,
-        platform_number=platform_number,
-        original_transcript=final_transcript,
-        source_language=source_language
+    announcement_payload, from_cache = await run_in_threadpool(
+        _process_and_cache_announcement,
+        station_code,
+        platform_number,
+        final_transcript,
+        source_language or "en",
     )
-
-    # 2. Translate into supported languages
-    translations = translate_to_all_supported_languages(final_transcript, source_lang=source_language)
-    
-    # Always include source transcript for English/Original
-    if source_language not in translations:
-        translations[source_language] = final_transcript
-
-    cached_results = []
-
-    # 3. Synthesize speech for each language and store in cache
-    for lang_code, translated_text in translations.items():
-        try:
-            rel_audio_path, engine_used = synthesize_speech(
-                text=translated_text,
-                station_code=station_code,
-                platform_number=platform_number,
-                language_code=lang_code
-            )
-
-            cache_record = save_cached_audio(
-                announcement_id=announcement.id,
-                station_code=station_code,
-                platform_number=platform_number,
-                language_code=lang_code,
-                translated_text=translated_text,
-                audio_file_path=rel_audio_path,
-                synthesis_engine=engine_used
-            )
-
-            cached_results.append({
-                "language_code": lang_code,
-                "language_name": settings.SUPPORTED_LANGUAGES.get(lang_code, lang_code.upper()),
-                "translated_text": translated_text,
-                "audio_url": f"{settings.BASE_URL}/static/{rel_audio_path}",
-                "audio_file_path": rel_audio_path,
-                "synthesis_engine": engine_used
-            })
-        except Exception as e:
-            logger.error(f"Failed processing language '{lang_code}': {e}")
 
     return {
         "status": "success",
         "message": f"Processed and cached announcement for station {station_code}, platform {platform_number}.",
-        "announcement": {
-            "id": announcement.id,
-            "station_code": announcement.station_code,
-            "platform_number": announcement.platform_number,
-            "original_transcript": announcement.original_transcript,
-            "source_language": announcement.source_language,
-            "cached_translations": cached_results
-        }
+        "from_cache": from_cache,
+        "announcement": announcement_payload,
     }
 
 @router.get("")
@@ -283,67 +358,20 @@ def rta_sync_announcement(req: RTASyncRequest):
 
         logger.info(f"Processing RTA sync: {station_code} P{platform_number} (Alert: {is_alert}): '{transcript}'")
 
-        # 1. Save original announcement record in SQLite DB
-        announcement = save_announcement(
+        announcement_payload, from_cache = _process_and_cache_announcement(
             station_code=station_code,
             platform_number=platform_number,
-            original_transcript=transcript,
+            transcript=transcript,
             source_language=source_language,
             is_alert=is_alert,
-            alert_priority=alert_priority
+            alert_priority=alert_priority,
         )
-
-        # 2. Translate into supported languages
-        translations = translate_to_all_supported_languages(transcript, source_lang=source_language)
-        if source_language not in translations:
-            translations[source_language] = transcript
-
-        cached_results = []
-
-        # 3. Synthesize speech for each language and store in cache
-        for lang_code, translated_text in translations.items():
-            try:
-                rel_audio_path, engine_used = synthesize_speech(
-                    text=translated_text,
-                    station_code=station_code,
-                    platform_number=platform_number,
-                    language_code=lang_code
-                )
-
-                cache_record = save_cached_audio(
-                    announcement_id=announcement.id,
-                    station_code=station_code,
-                    platform_number=platform_number,
-                    language_code=lang_code,
-                    translated_text=translated_text,
-                    audio_file_path=rel_audio_path,
-                    synthesis_engine=engine_used
-                )
-
-                cached_results.append({
-                    "language_code": lang_code,
-                    "language_name": settings.SUPPORTED_LANGUAGES.get(lang_code, lang_code.upper()),
-                    "translated_text": translated_text,
-                    "audio_url": f"{settings.BASE_URL}/static/{rel_audio_path}",
-                    "audio_file_path": rel_audio_path,
-                    "synthesis_engine": engine_used
-                })
-            except Exception as e:
-                logger.error(f"Failed processing language '{lang_code}': {e}")
 
         return {
             "status": "success",
             "message": f"Processed RTA {'alert' if is_alert else 'announcement'} for {station_code}.",
-            "announcement": {
-                "id": announcement.id,
-                "station_code": announcement.station_code,
-                "platform_number": announcement.platform_number,
-                "original_transcript": announcement.original_transcript,
-                "source_language": announcement.source_language,
-                "is_alert": is_alert,
-                "alert_priority": alert_priority,
-                "cached_translations": cached_results
-            }
+            "from_cache": from_cache,
+            "announcement": announcement_payload,
         }
     finally:
         _processing_lock.discard(tx_hash)

@@ -1,11 +1,15 @@
-import os
+import hashlib
 import logging
+import os
+import re
+import threading
 from typing import Dict, Any, Tuple
 from app.config import settings
 
-import re
-
 logger = logging.getLogger("setu.synthesize")
+
+_gcp_client = None
+_gcp_client_lock = threading.Lock()
 
 DIGIT_WORDS = {
     "hi": {"0": "शून्य", "1": "एक", "2": "दो", "3": "तीन", "4": "चार", "5": "पांच", "6": "छह", "7": "सात", "8": "आठ", "9": "नौ"},
@@ -67,6 +71,19 @@ GCP_VOICE_MAPPING = {
     "en": {"language_code": "en-IN", "name": "en-IN-Neural2-B"}
 }
 
+def _get_gcp_client():
+    """Return a cached thread-safe Google Cloud TextToSpeechClient singleton."""
+    global _gcp_client
+    if _gcp_client is not None:
+        return _gcp_client
+
+    with _gcp_client_lock:
+        if _gcp_client is None:
+            from google.cloud import texttospeech
+            _gcp_client = texttospeech.TextToSpeechClient()
+        return _gcp_client
+
+
 def synthesize_with_gcp(text: str, language_code: str, output_path: str) -> bool:
     """Synthesize audio using Google Cloud Text-to-Speech API."""
     cred_path = settings.GOOGLE_APPLICATION_CREDENTIALS
@@ -75,7 +92,7 @@ def synthesize_with_gcp(text: str, language_code: str, output_path: str) -> bool
 
     try:
         from google.cloud import texttospeech
-        client = texttospeech.TextToSpeechClient()
+        client = _get_gcp_client()
 
         synthesis_input = texttospeech.SynthesisInput(text=text)
 
@@ -97,8 +114,10 @@ def synthesize_with_gcp(text: str, language_code: str, output_path: str) -> bool
             audio_config=audio_config
         )
 
-        with open(output_path, "wb") as out:
+        tmp_path = f"{output_path}.{threading.get_ident()}.tmp"
+        with open(tmp_path, "wb") as out:
             out.write(response.audio_content)
+        os.replace(tmp_path, output_path)
 
         logger.info(f"Synthesized audio using Google Cloud TTS -> {output_path}")
         return True
@@ -113,14 +132,14 @@ def synthesize_with_gtts(text: str, language_code: str, output_path: str) -> boo
         # gtts uses two-letter language codes
         lang = language_code if language_code != "or" else "hi"
         tts = gTTS(text=text, lang=lang, slow=False)
-        tts.save(output_path)
+        tmp_path = f"{output_path}.{threading.get_ident()}.tmp"
+        tts.save(tmp_path)
+        os.replace(tmp_path, output_path)
         logger.info(f"Synthesized audio using gTTS fallback -> {output_path}")
         return True
     except Exception as e:
         logger.error(f"gTTS synthesis failed for lang {language_code}: {e}")
         return False
-
-import hashlib
 
 def synthesize_speech(text: str, station_code: str, platform_number: str, language_code: str) -> Tuple[str, str]:
     """

@@ -1,10 +1,27 @@
+import html
 import logging
-import urllib.request
-import urllib.parse
-import json
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Optional
 
+import requests
+from requests.adapters import HTTPAdapter
+
 logger = logging.getLogger("setu.translate")
+
+MYMEMORY_TIMEOUT_SECONDS = 2.5
+MYMEMORY_COOLDOWN_SECONDS = 30.0
+
+_http_session = requests.Session()
+_http_session.headers.update({"User-Agent": "SETU-Translator/1.0"})
+_http_adapter = HTTPAdapter(pool_connections=16, pool_maxsize=16)
+_http_session.mount("https://", _http_adapter)
+_http_session.mount("http://", _http_adapter)
+
+_cooldown_lock = threading.Lock()
+_mymemory_cooldown_until = 0.0
 
 # Map 2-letter ISO codes to MyMemory language-region pairs for high accuracy
 #maps various iso codes to memory lang
@@ -214,22 +231,44 @@ RAILWAY_DICTIONARY = {
     }
 }
 
+def _in_mymemory_cooldown() -> bool:
+    with _cooldown_lock:
+        return time.monotonic() < _mymemory_cooldown_until
+
+
+def _trigger_mymemory_cooldown() -> None:
+    global _mymemory_cooldown_until
+    with _cooldown_lock:
+        _mymemory_cooldown_until = time.monotonic() + MYMEMORY_COOLDOWN_SECONDS
+
+
 def translate_via_mymemory(text: str, target_lang: str, source_lang: str = "en") -> Optional[str]:
-    """Translate text using MyMemory Translation API."""
+    """Translate text using MyMemory Translation API with keep-alive pooling and cooldown."""
+    if _in_mymemory_cooldown():
+        return None
+
     try:
         sl = MYMEMORY_LANG_MAP.get(source_lang.lower(), "en-GB")
         tl = MYMEMORY_LANG_MAP.get(target_lang.lower(), target_lang)
-        url = f"https://api.mymemory.translated.net/get?q={urllib.parse.quote(text)}&langpair={sl}|{tl}"
-        req = urllib.request.Request(url, headers={"User-Agent": "SETU-Translator/1.0"})
-        with urllib.request.urlopen(req, timeout=6) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            translated = data.get("responseData", {}).get("translatedText", "").strip()
-            if translated and not translated.startswith("MYMEMORY WARNING"):
-                # Clean up any HTML entities like &#39;
-                import html
-                return html.unescape(translated)
+        resp = _http_session.get(
+            "https://api.mymemory.translated.net/get",
+            params={"q": text, "langpair": f"{sl}|{tl}"},
+            timeout=MYMEMORY_TIMEOUT_SECONDS,
+        )
+        if resp.status_code != 200:
+            _trigger_mymemory_cooldown()
+            return None
+
+        data = resp.json()
+        translated = data.get("responseData", {}).get("translatedText", "").strip()
+        if translated and not translated.startswith("MYMEMORY WARNING"):
+            return html.unescape(translated)
+
+        if translated.startswith("MYMEMORY WARNING"):
+            _trigger_mymemory_cooldown()
     except Exception as e:
         logger.debug(f"MyMemory API failed for {target_lang}: {e}")
+        _trigger_mymemory_cooldown()
     return None
 
 def translate_via_google_translator(text: str, target_lang: str, source_lang: str = "en") -> Optional[str]:
@@ -253,7 +292,6 @@ def translate_via_dictionary_fallback(text: str, target_lang: str) -> str:
     for en_phrase in sorted_phrases:
         target_phrase = dict_map[en_phrase]
         # Case-insensitive replacement preserving surrounding text
-        import re
         pattern = re.compile(re.escape(en_phrase), re.IGNORECASE)
         translated_text = pattern.sub(target_phrase, translated_text)
     return translated_text
@@ -303,16 +341,20 @@ def translate_to_all_supported_languages(text: str, source_lang: str = "en") -> 
     print(f"   Original Text ({source_lang.upper()}): {text}")
     print("-" * 70)
 
-    for lang in supported_langs:
+    def _translate_one(lang: str) -> str:
         try:
-            translated = translate_text(text, target_lang=lang, source_lang=source_lang)
+            return translate_text(text, target_lang=lang, source_lang=source_lang)
+        except Exception as e:
+            logger.error(f"Translation failed for lang '{lang}': {e}")
+            return text
+
+    with ThreadPoolExecutor(max_workers=len(supported_langs)) as executor:
+        futures = {lang: executor.submit(_translate_one, lang) for lang in supported_langs}
+        for lang in supported_langs:
+            translated = futures[lang].result()
             results[lang] = translated
             name = lang_names.get(lang, lang.upper())
             print(f"   [{lang.upper()}] {name:<10}: {translated}")
-        except Exception as e:
-            logger.error(f"Translation failed for lang '{lang}': {e}")
-            results[lang] = text
-            print(f"   [{lang.upper()}] FAILED    : {text}")
 
     print("="*70 + "\n", flush=True)
     return results

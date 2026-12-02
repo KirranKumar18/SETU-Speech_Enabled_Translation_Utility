@@ -53,31 +53,6 @@
     <!-- Main Container -->
     <div class="container">
 
-        <!-- 2. Quick 1-Click Operational Test Strip -->
-        <div class="quick-test-bar">
-            <div class="quick-test-label">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                <span>1-Click Test Broadcast:</span>
-            </div>
-            <div class="quick-test-chips">
-                <button type="button" class="chip-btn" onclick="quickBroadcast('arrival')" title="Test Rajdhani Express arrival on Platform 1">
-                    🚆 Rajdhani Arrival (P1)
-                </button>
-                <button type="button" class="chip-btn" onclick="quickBroadcast('departure')" title="Test Shatabdi Express departure on Platform 4">
-                    🟢 Shatabdi Departure (P4)
-                </button>
-                <button type="button" class="chip-btn" onclick="quickBroadcast('delay')" title="Test Duronto Express 30m delay on Platform 2">
-                    ⏳ 30m Delay (P2)
-                </button>
-                <button type="button" class="chip-btn chip-alert" onclick="quickBroadcast('shift')" title="Test Sudden Platform Shift Emergency Alert">
-                    🚨 Platform Shift (P1 → P4)
-                </button>
-                <button type="button" class="chip-btn chip-composer" onclick="toggleComposerDrawer()" title="Type custom announcement text or use mic">
-                    ✍️ Custom Composer
-                </button>
-            </div>
-        </div>
-
         <!-- 3. Emergency Sudden Alert Banner (High Visibility) -->
         <div id="emergency-banner" class="emergency-banner">
             <div class="emergency-header">

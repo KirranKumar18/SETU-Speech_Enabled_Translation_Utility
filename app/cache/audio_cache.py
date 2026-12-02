@@ -152,6 +152,47 @@ def save_cached_audio(
     finally:
         db.close()
 
+
+def save_cached_audios_batch(
+    announcement_id: int,
+    station_code: str,
+    platform_number: str,
+    entries: List[Dict[str, str]],
+) -> List[CachedAudioRecord]:
+    """Save multiple translated audio cache entries for an announcement in a single SQLite commit."""
+    if not entries:
+        return []
+
+    db = SessionLocal()
+    try:
+        st_code = station_code.strip().upper()
+        p_num = platform_number.strip().upper()
+        lang_codes = [entry["language_code"].strip().lower() for entry in entries]
+
+        db.query(CachedAudioRecord).filter(
+            CachedAudioRecord.station_code == st_code,
+            CachedAudioRecord.platform_number == p_num,
+            CachedAudioRecord.language_code.in_(lang_codes),
+        ).delete(synchronize_session=False)
+
+        records = [
+            CachedAudioRecord(
+                announcement_id=announcement_id,
+                station_code=st_code,
+                platform_number=p_num,
+                language_code=entry["language_code"].strip().lower(),
+                translated_text=entry["translated_text"],
+                audio_file_path=entry["audio_file_path"],
+                synthesis_engine=entry.get("synthesis_engine", "gTTS"),
+            )
+            for entry in entries
+        ]
+        db.add_all(records)
+        db.commit()
+        return records
+    finally:
+        db.close()
+
 def get_cached_audio(station_code: str, platform_number: str, language_code: str) -> Optional[Dict[str, Any]]:
     """Retrieve cached audio metadata for a given station, platform, and language."""
     db = SessionLocal()
@@ -234,7 +275,7 @@ def find_announcement_by_transcript(station_code: str, transcript: str) -> Optio
                 "language_code": cache.language_code,
                 "translated_text": cache.translated_text,
                 "audio_file_path": cache.audio_file_path,
-                "audio_url": f"http://localhost:8000/static/{cache.audio_file_path}",
+                "audio_url": f"{settings.BASE_URL}/static/{cache.audio_file_path}",
                 "synthesis_engine": cache.synthesis_engine,
                 "created_at": cache.created_at.isoformat()
             })
@@ -250,6 +291,45 @@ def find_announcement_by_transcript(station_code: str, transcript: str) -> Optio
             "created_at": announcement.created_at.isoformat(),
             "cached_translations": translations
         }
+    finally:
+        db.close()
+
+
+def find_any_cached_translations_by_transcript(
+    transcript: str, source_language: str = "en"
+) -> Optional[List[Dict[str, str]]]:
+    """
+    Find cached translations for an identical transcript across any station so
+    duplicate announcements skip all external translation and TTS API calls.
+    """
+    db = SessionLocal()
+    try:
+        normalized = transcript.strip()
+        src_lang = (source_language or "en").strip().lower()
+        announcement = (
+            db.query(AnnouncementRecord)
+            .filter(
+                AnnouncementRecord.original_transcript == normalized,
+                AnnouncementRecord.source_language == src_lang,
+            )
+            .order_by(AnnouncementRecord.created_at.desc())
+            .first()
+        )
+        if not announcement or not announcement.cached_audios:
+            return None
+
+        reusable: List[Dict[str, str]] = []
+        for cache in announcement.cached_audios:
+            audio_abs = settings.STATIC_DIR / cache.audio_file_path
+            if not audio_abs.exists() or audio_abs.stat().st_size == 0:
+                return None
+            reusable.append({
+                "language_code": cache.language_code,
+                "translated_text": cache.translated_text,
+                "audio_file_path": cache.audio_file_path,
+                "synthesis_engine": cache.synthesis_engine,
+            })
+        return reusable
     finally:
         db.close()
 
