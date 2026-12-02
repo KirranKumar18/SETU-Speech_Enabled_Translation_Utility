@@ -7,7 +7,7 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
@@ -16,7 +16,10 @@
     <header>
         <div class="header-container">
             <div class="brand-section">
-                <div class="rail-emblem">🚆</div>
+                <div class="rail-badge">
+                    <span class="rail-badge-dot"></span>
+                    IR-CONSOLE
+                </div>
                 <div class="brand-title">
                     <h1>
                         Station Announcer Console
@@ -28,12 +31,12 @@
 
             <div class="station-control-bar">
                 <div class="station-select-group">
-                    <label for="station-code-select">Station Code:</label>
+                    <label for="station-code-select">Station Hub:</label>
                     <select id="station-code-select" class="station-dropdown" onchange="switchStation()">
-                        <option value="NDLS">NDLS - New Delhi</option>
-                        <option value="MAS">MAS - Chennai Central</option>
-                        <option value="SBC">SBC - KSR Bengaluru</option>
-                        <option value="CSMT">CSMT - Mumbai CSMT</option>
+                        <option value="NDLS">NDLS • New Delhi Junction</option>
+                        <option value="MAS">MAS • Chennai Central</option>
+                        <option value="SBC">SBC • KSR Bengaluru City</option>
+                        <option value="CSMT">CSMT • Mumbai CSMT</option>
                     </select>
                 </div>
 
@@ -43,6 +46,11 @@
                 </div>
 
                 <div id="station-clock" class="clock-display">10:45:00</div>
+
+                <a href="http://localhost:8000" target="_blank" class="btn-nav-hub" title="Open SETU Multilingual Broadcast Hub on Port 8000">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                    SETU Hub (8000)
+                </a>
             </div>
         </div>
     </header>
@@ -56,18 +64,31 @@
             <div class="console-card">
                 <div class="card-header">
                     <div class="card-title">
-                        <span>📢</span> Compose Standard Announcement
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>
+                        <span>Standard Station Announcement</span>
                     </div>
                     <span class="card-badge">LIVE MIC & DISPATCH</span>
                 </div>
 
                 <!-- Quick Presets -->
-                <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 6px; font-weight: 600;">QUICK RAILWAY PRESETS:</div>
+                <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 8px;">Quick Operational Presets:</div>
                 <div class="preset-chips">
-                    <button type="button" class="preset-chip" onclick="applyPreset('arrival')">🚆 Train Arrival (Rajdhani)</button>
-                    <button type="button" class="preset-chip" onclick="applyPreset('departure')">🟢 Ready for Departure (Shatabdi)</button>
-                    <button type="button" class="preset-chip" onclick="applyPreset('delay')">⏳ 30 Min Delay (Duronto)</button>
-                    <button type="button" class="preset-chip" onclick="applyPreset('vandebharat')">⚡ Vande Bharat Arrival</button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('arrival')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="16" rx="2"></rect><path d="M4 11h16"></path><path d="M12 3v8"></path><path d="M8 19l-2 3"></path><path d="M16 19l2 3"></path></svg>
+                        Train Arrival (Rajdhani)
+                    </button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('departure')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                        Ready for Departure (Shatabdi)
+                    </button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('delay')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                        30 Min Delay (Duronto)
+                    </button>
+                    <button type="button" class="preset-chip" onclick="applyPreset('vandebharat')">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
+                        Vande Bharat Arrival
+                    </button>
                 </div>
 
                 <form id="announcement-form" onsubmit="handleAnnouncementSubmit(event)">
@@ -86,17 +107,13 @@
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 16px;">
+                    <div class="form-group" style="margin-bottom: 18px;">
                         <label for="ann-transcript">Announcement Text (Broadcasted to Station & Pulled by SETU)</label>
                         <textarea id="ann-transcript" class="form-control" rows="3" required>Attention passengers: Train number 12951 Rajdhani Express from New Delhi to Mumbai Central is arriving shortly on platform number 1.</textarea>
                     </div>
 
                     <button type="submit" id="btn-broadcast-ann" class="btn-broadcast">
-                        <div class="wave-anim">
-                            <span class="wave-bar"></span>
-                            <span class="wave-bar"></span>
-                            <span class="wave-bar"></span>
-                        </div>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"></circle><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49"></path></svg>
                         <span>BROADCAST ANNOUNCEMENT TO SETU (PORT 8000)</span>
                     </button>
                 </form>
@@ -106,7 +123,8 @@
             <div class="console-card">
                 <div class="card-header">
                     <div class="card-title">
-                        <span>📋</span> Station Announcements Log
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                        <span>Station Announcements Log</span>
                     </div>
                     <span id="ann-count-badge" class="card-badge">0 Broadcasts</span>
                 </div>
@@ -122,29 +140,34 @@
         <div class="right-column">
             
             <!-- Sudden Alerts Dispatcher Card -->
-            <div class="console-card alert-card">
+            <div class="console-card">
                 <div class="card-header">
-                    <div class="card-title danger">
-                        <span>🚨</span> Sudden Alerts & Emergency Broadcast
+                    <div class="card-title" style="color: #f87171;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        <span>Sudden Alert Dispatcher</span>
                     </div>
-                    <span class="card-badge" style="background: rgba(239, 68, 68, 0.25); color: #fca5a5;">PRIORITY OVERRIDE</span>
+                    <span class="card-badge" style="background: rgba(239, 68, 68, 0.15); color: #fca5a5; border-color: rgba(239, 68, 68, 0.3);">PRIORITY OVERRIDE</span>
                 </div>
 
-                <p style="font-size: 13px; color: var(--text-secondary); margin-bottom: 14px;">
-                    Sudden alerts trigger immediate high-priority notifications on the SETU system and update all passenger translation feeds instantly.
-                </p>
-
                 <!-- Sudden Alert Presets -->
-                <div style="font-size: 12px; color: #fca5a5; margin-bottom: 6px; font-weight: 600;">QUICK EMERGENCY PRESETS:</div>
+                <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #fca5a5; margin-bottom: 8px;">Emergency Presets:</div>
                 <div class="preset-chips">
-                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('platform_shift')">🔄 Sudden Platform Shift (Plat 1 → Plat 4)</button>
-                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('emergency_stop')">🛑 Emergency Technical Stop</button>
-                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('security')">🛡️ Security Alert (Unattended Luggage)</button>
-                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('fog')">🌫️ Dense Fog Emergency Speed Limit</button>
+                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('platform_shift')">
+                        Sudden Platform Shift (Plat 1 → Plat 4)
+                    </button>
+                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('emergency_stop')">
+                        Emergency Technical Stop
+                    </button>
+                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('security')">
+                        Security Advisory
+                    </button>
+                    <button type="button" class="preset-chip alert-chip" onclick="applyAlertPreset('fog')">
+                        Dense Fog Speed Caution
+                    </button>
                 </div>
 
                 <form id="alert-form" onsubmit="handleAlertSubmit(event)">
-                    <div class="form-grid">
+                    <div class="form-grid" style="grid-template-columns: 1fr 1fr;">
                         <div class="form-group">
                             <label for="alert-type">Alert Category</label>
                             <select id="alert-type" class="form-control">
@@ -162,19 +185,21 @@
                                 <option value="INFO">ADVISORY (Yellow)</option>
                             </select>
                         </div>
-                        <div class="form-group">
-                            <label for="alert-platform">Affected Platform</label>
-                            <input type="text" id="alert-platform" class="form-control" value="Platform 1 -> 4">
-                        </div>
                     </div>
 
-                    <div class="form-group" style="margin-bottom: 16px;">
+                    <div class="form-group" style="margin-bottom: 14px;">
+                        <label for="alert-platform">Affected Platform</label>
+                        <input type="text" id="alert-platform" class="form-control" value="Platform 1 -> 4">
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 18px;">
                         <label for="alert-transcript">Sudden Alert Transcript</label>
                         <textarea id="alert-transcript" class="form-control" rows="3" style="border-color: rgba(239, 68, 68, 0.4);" required>URGENT ALERT: Attention passengers, due to technical maintenance, Train number 12951 Rajdhani Express will now arrive on Platform 4 instead of Platform 1. Please move to Platform 4 immediately.</textarea>
                     </div>
 
                     <button type="submit" class="btn-alert">
-                        <span>🚨 BROADCAST SUDDEN ALERT TO SETU</span>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                        <span>BROADCAST SUDDEN ALERT TO SETU</span>
                     </button>
                 </form>
             </div>
@@ -183,7 +208,8 @@
             <div class="console-card">
                 <div class="card-header">
                     <div class="card-title">
-                        <span>⚡</span> Active Sudden Alerts On-Air
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                        <span>Active Sudden Alerts On-Air</span>
                     </div>
                     <span id="alert-count-badge" class="card-badge">0 Active</span>
                 </div>
@@ -202,23 +228,21 @@
     <script>
         let currentStation = 'NDLS';
 
-        // Digital Clock
         function updateClock() {
             const now = new Date();
             const timeStr = now.toTimeString().split(' ')[0];
-            document.getElementById('station-clock').innerText = timeStr;
+            const clockEl = document.getElementById('station-clock');
+            if (clockEl) clockEl.innerText = timeStr;
         }
         setInterval(updateClock, 1000);
         updateClock();
 
-        // Audio Chime using Web Audio API synthesizer
         function playChime(isAlert = false) {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
                 const now = ctx.currentTime;
                 
                 if (isAlert) {
-                    // Urgent double beep
                     [0, 0.18].forEach(offset => {
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
@@ -232,8 +256,7 @@
                         osc.stop(now + offset + 0.15);
                     });
                 } else {
-                    // Pleasant two-tone station chime (Ding-Dong)
-                    const freqs = [587.33, 880]; // D5, A5
+                    const freqs = [587.33, 880];
                     freqs.forEach((freq, idx) => {
                         const osc = ctx.createOscillator();
                         const gain = ctx.createGain();
@@ -262,7 +285,6 @@
             }, 3000);
         }
 
-        // Preset templates
         function applyPreset(type) {
             const st = currentStation;
             if (type === 'arrival') {
@@ -312,36 +334,32 @@
             }
         }
 
-        // Switch station
         async function switchStation() {
             currentStation = document.getElementById('station-code-select').value;
             await loadStationFeed();
         }
 
-        // Fetch announcements and alerts
         async function loadStationFeed() {
             try {
                 const res = await fetch(`/api/station/${currentStation}/feed`);
                 const data = await res.json();
                 
-                // Update station zone label
                 document.getElementById('station-zone-label').innerText = `${data.station_name} | ${data.zone}`;
 
-                // Render announcements
                 const annFeed = document.getElementById('announcements-feed');
                 document.getElementById('ann-count-badge').innerText = `${data.announcements.length} Broadcasts`;
 
                 if (data.announcements.length === 0) {
-                    annFeed.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">No announcements broadcasted yet for this station.</div>';
+                    annFeed.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center; font-size: 13px;">No announcements broadcasted yet for this station.</div>';
                 } else {
                     annFeed.innerHTML = data.announcements.map(ann => `
                         <div class="feed-item">
                             <div class="feed-item-header">
                                 <div class="feed-item-tags">
-                                    <span class="tag-platform">PLATFORM ${ann.platform_number}</span>
+                                    <span class="tag-platform">P${ann.platform_number}</span>
                                     ${ann.train_number ? `<span class="tag-train">${ann.train_number} ${ann.train_name}</span>` : ''}
                                 </div>
-                                <span style="font-family: var(--font-mono); font-size: 11px;">${ann.created_at}</span>
+                                <span style="font-family: var(--font-mono); font-size: 11px; color: var(--text-muted);">${ann.created_at}</span>
                             </div>
                             <div class="feed-item-body">
                                 "${escapeHtml(ann.transcript)}"
@@ -350,22 +368,21 @@
                     `).join('');
                 }
 
-                // Render alerts
                 const alertsFeed = document.getElementById('alerts-feed');
                 document.getElementById('alert-count-badge').innerText = `${data.active_alerts.length} Active`;
 
                 if (data.active_alerts.length === 0) {
-                    alertsFeed.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center;">No active sudden alerts. All station operations normal.</div>';
+                    alertsFeed.innerHTML = '<div style="color: var(--text-muted); padding: 20px; text-align: center; font-size: 13px;">No active sudden alerts. Normal operations.</div>';
                 } else {
                     alertsFeed.innerHTML = data.active_alerts.map(alt => `
                         <div class="active-alert-box">
                             <div>
                                 <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 6px;">
-                                    <span class="tag-alert">🚨 ${alt.priority}</span>
+                                    <span class="tag-alert">${alt.priority}</span>
                                     <span style="font-size: 11px; color: #fca5a5; font-family: var(--font-mono);">${alt.platform_number}</span>
                                     <span style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">${alt.created_at}</span>
                                 </div>
-                                <div style="font-size: 13.5px; color: #fee2e2; font-weight: 500;">
+                                <div style="font-size: 13px; color: #fee2e2; font-weight: 500;">
                                     "${escapeHtml(alt.transcript)}"
                                 </div>
                             </div>
@@ -379,7 +396,6 @@
             }
         }
 
-        // Submit standard announcement
         async function handleAnnouncementSubmit(e) {
             e.preventDefault();
             const btn = document.getElementById('btn-broadcast-ann');
@@ -401,7 +417,7 @@
                 });
                 if (res.ok) {
                     playChime(false);
-                    showToast(`📢 Announcement Broadcasted for ${currentStation}! SETU can now pull it.`);
+                    showToast(`Announcement Broadcasted for ${currentStation}!`);
                     await loadStationFeed();
                 } else {
                     alert('Failed to publish announcement.');
@@ -414,7 +430,6 @@
             }
         }
 
-        // Submit sudden alert
         async function handleAlertSubmit(e) {
             e.preventDefault();
             const payload = {
@@ -433,7 +448,7 @@
                 });
                 if (res.ok) {
                     playChime(true);
-                    showToast(`🚨 SUDDEN ALERT BROADCASTED FOR ${currentStation}!`, true);
+                    showToast(`SUDDEN ALERT BROADCASTED FOR ${currentStation}!`, true);
                     await loadStationFeed();
                 } else {
                     alert('Failed to dispatch alert.');
@@ -460,9 +475,7 @@
             return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         }
 
-        // Initialize on load
         loadStationFeed();
-        // Periodically refresh the feed list every 5 seconds
         setInterval(loadStationFeed, 5000);
     </script>
 </body>
