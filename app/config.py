@@ -18,19 +18,28 @@ class Settings:
     TWILIO_AUTH_TOKEN: str = os.getenv("TWILIO_AUTH_TOKEN", "")
     TWILIO_PHONE_NUMBER: str = os.getenv("TWILIO_PHONE_NUMBER", "")
 
+    # Exotel Telephony Configuration (supports lowercase keys from .env and uppercase aliases)
+    EXOTEL_API_KEY: str = os.getenv("EXOTEL_API_KEY") or os.getenv("exotel_username", "")
+    EXOTEL_API_TOKEN: str = os.getenv("EXOTEL_API_TOKEN") or os.getenv("exotel_password", "")
+    EXOTEL_PHONE_NUMBER: str = os.getenv("EXOTEL_PHONE_NUMBER") or os.getenv("exotel_no", "")
+    EXOTEL_ACCOUNT_SID: str = os.getenv("EXOTEL_ACCOUNT_SID") or os.getenv("exotel_sid", "")
+    EXOTEL_SUBDOMAIN: str = os.getenv("EXOTEL_SUBDOMAIN", "api.in.exotel.com")
+    EXOTEL_FLOW_ID: str = os.getenv("EXOTEL_FLOW_ID") or os.getenv("exotel_flow_id", "")
+
     # Google Cloud Text-to-Speech
     GOOGLE_APPLICATION_CREDENTIALS: str = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
 
     # Speech-to-Text Whisper Configuration
     WHISPER_MODEL_SIZE: str = os.getenv("WHISPER_MODEL_SIZE", "base")
 
-    # Base URL for static file serving to Twilio / Web clients
+    # Base URL for static file serving to Twilio / Exotel / Web clients
     BASE_URL: str = os.getenv("BASE_URL", "http://localhost:8000").rstrip('/')
 
     # Storage Paths
     BASE_DIR: Path = Path(__file__).resolve().parent.parent
     STATIC_DIR: Path = BASE_DIR / "static"
     AUDIO_DIR: Path = STATIC_DIR / "audio"
+    EXOTEL_AUDIO_DIR: Path = AUDIO_DIR / "exotel"
     CACHE_DB_PATH: str = os.getenv("CACHE_DB_PATH", str(BASE_DIR / "setu_cache.db"))
 
     # Language Keypad Mappings (DTMF -> Language Code & Display Name)
@@ -65,3 +74,4 @@ settings = Settings()
 
 # Ensure directories exist
 settings.AUDIO_DIR.mkdir(parents=True, exist_ok=True)
+settings.EXOTEL_AUDIO_DIR.mkdir(parents=True, exist_ok=True)

@@ -16,6 +16,7 @@ from app.config import settings
 from app.cache.audio_cache import init_db
 from app.routes.announcements import router as announcements_router
 from app.routes.ivr import router as ivr_router
+from app.routes.exotel import router as exotel_router
 
 # Configure logging format
 logging.basicConfig(
@@ -50,6 +51,7 @@ def on_startup():
 # Register API routers
 app.include_router(announcements_router)
 app.include_router(ivr_router)
+app.include_router(exotel_router)
 
 # Mount static folder for audio files & assets
 app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")

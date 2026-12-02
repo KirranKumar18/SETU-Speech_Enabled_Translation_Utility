@@ -39,6 +39,23 @@ class CachedAudioRecord(Base):
 # Compound index for super-fast lookup by (station, platform, language)
 Index("idx_station_platform_lang", CachedAudioRecord.station_code, CachedAudioRecord.platform_number, CachedAudioRecord.language_code)
 
+
+class ExotelCallLog(Base):
+    __tablename__ = "exotel_call_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    call_sid = Column(String(64), nullable=False, index=True)
+    caller_number = Column(String(32), default="")
+    exophone = Column(String(32), default="")
+    digits_pressed = Column(String(16), default="")
+    language_code = Column(String(10), default="")
+    station_code = Column(String(20), default="NDLS")
+    platform_number = Column(String(20), default="1")
+    announcement_id = Column(Integer, nullable=True)
+    audio_url = Column(String(512), default="")
+    feedback = Column(Text, default="")
+    created_at = Column(DateTime, default=datetime.utcnow)
+
 # Create database engine
 engine = create_engine(
     f"sqlite:///{settings.CACHE_DB_PATH}",
@@ -264,5 +281,88 @@ def list_all_announcements() -> List[Dict[str, Any]]:
                 "cached_translations": translations
             })
         return result
+    finally:
+        db.close()
+
+
+def _serialize_exotel_log(record: ExotelCallLog) -> Dict[str, Any]:
+    """Serialize an ExotelCallLog ORM instance into a dictionary."""
+    return {
+        "id": record.id,
+        "call_sid": record.call_sid,
+        "caller_number": record.caller_number,
+        "exophone": record.exophone,
+        "digits_pressed": record.digits_pressed,
+        "language_code": record.language_code,
+        "station_code": record.station_code,
+        "platform_number": record.platform_number,
+        "announcement_id": record.announcement_id,
+        "audio_url": record.audio_url,
+        "feedback": record.feedback,
+        "created_at": record.created_at.isoformat(),
+    }
+
+
+def log_exotel_event(
+    call_sid: str,
+    caller_number: str = "",
+    exophone: str = "",
+    digits_pressed: str = "",
+    language_code: str = "",
+    station_code: str = "NDLS",
+    platform_number: str = "1",
+    announcement_id: Optional[int] = None,
+    audio_url: str = "",
+    feedback: str = "",
+) -> Dict[str, Any]:
+    """Persist an Exotel IVR call event, DTMF key selection, or caller feedback."""
+    db = SessionLocal()
+    try:
+        record = ExotelCallLog(
+            call_sid=(call_sid or "unknown").strip(),
+            caller_number=(caller_number or "").strip(),
+            exophone=(exophone or "").strip(),
+            digits_pressed=(digits_pressed or "").strip(),
+            language_code=(language_code or "").strip().lower(),
+            station_code=(station_code or "NDLS").strip().upper(),
+            platform_number=(platform_number or "1").strip().upper(),
+            announcement_id=announcement_id,
+            audio_url=(audio_url or "").strip(),
+            feedback=(feedback or "").strip(),
+        )
+        db.add(record)
+        db.commit()
+        db.refresh(record)
+        return _serialize_exotel_log(record)
+    finally:
+        db.close()
+
+
+def get_exotel_call_log(call_sid: str) -> Optional[Dict[str, Any]]:
+    """Retrieve the most recent Exotel call log entry for a given CallSid."""
+    db = SessionLocal()
+    try:
+        record = (
+            db.query(ExotelCallLog)
+            .filter(ExotelCallLog.call_sid == (call_sid or "").strip())
+            .order_by(ExotelCallLog.id.desc())
+            .first()
+        )
+        return _serialize_exotel_log(record) if record else None
+    finally:
+        db.close()
+
+
+def list_exotel_logs(limit: int = 50) -> List[Dict[str, Any]]:
+    """Return recent Exotel call logs ordered newest first."""
+    db = SessionLocal()
+    try:
+        records = (
+            db.query(ExotelCallLog)
+            .order_by(ExotelCallLog.id.desc())
+            .limit(max(1, min(limit, 500)))
+            .all()
+        )
+        return [_serialize_exotel_log(r) for r in records]
     finally:
         db.close()
