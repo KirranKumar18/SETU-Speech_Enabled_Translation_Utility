@@ -32,38 +32,46 @@ app.add_middleware(
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 
-# In-memory storage for Station Announcements & Sudden Alerts
+STATION_ALIASES = {
+    "1": "101", "101": "101", "NDLS": "101",
+    "2": "102", "102": "102", "MAS": "102",
+    "3": "103", "103": "103", "SBC": "103",
+    "4": "104", "104": "104", "CSMT": "104",
+}
+
+# In-memory storage for Station Announcements, Sudden Alerts & IVR Call Sessions
 class StationStore:
     def __init__(self):
         self.next_id = 1
+        self.ivr_sessions: Dict[str, str] = {}
         self.stations: Dict[str, Dict[str, Any]] = {
-            "NDLS": {
+            "101": {
                 "name": "New Delhi Railway Station",
-                "code": "NDLS",
+                "code": "101",
                 "zone": "Northern Railway (NR)",
                 "platforms": 16,
                 "announcements": [],
                 "alerts": []
             },
-            "MAS": {
+            "102": {
                 "name": "Puratchi Thalaivar Dr. M.G. Ramachandran Central (Chennai Central)",
-                "code": "MAS",
+                "code": "102",
                 "zone": "Southern Railway (SR)",
                 "platforms": 12,
                 "announcements": [],
                 "alerts": []
             },
-            "SBC": {
+            "103": {
                 "name": "KSR Bengaluru City Junction",
-                "code": "SBC",
+                "code": "103",
                 "zone": "South Western Railway (SWR)",
                 "platforms": 10,
                 "announcements": [],
                 "alerts": []
             },
-            "CSMT": {
+            "104": {
                 "name": "Chhatrapati Shivaji Maharaj Terminus (Mumbai)",
-                "code": "CSMT",
+                "code": "104",
                 "zone": "Central Railway (CR)",
                 "platforms": 18,
                 "announcements": [],
@@ -73,31 +81,73 @@ class StationStore:
         self._seed_default_announcements()
 
     def _seed_default_announcements(self):
-        ndls_seeds = [
-            {
-                "id": self._get_next_id(),
-                "type": "regular",
-                "station_code": "NDLS",
-                "platform_number": "1",
-                "train_number": "12951",
-                "train_name": "Rajdhani Express",
-                "transcript": "Attention passengers: Train number 12951 Rajdhani Express from New Delhi to Mumbai Central is arriving shortly on platform number 1.",
-                "source_language": "en",
-                "created_at": datetime.now().strftime("%H:%M:%S")
-            },
-            {
-                "id": self._get_next_id(),
-                "type": "regular",
-                "station_code": "NDLS",
-                "platform_number": "4",
-                "train_number": "12004",
-                "train_name": "Lucknow Shatabdi",
-                "transcript": "May I have your attention please: Train number 12004 Lucknow Shatabdi Express is ready for departure from platform number 4.",
-                "source_language": "en",
-                "created_at": datetime.now().strftime("%H:%M:%S")
-            }
-        ]
-        self.stations["NDLS"]["announcements"].extend(ndls_seeds)
+        seeds = {
+            "101": [
+                {
+                    "id": self._get_next_id(),
+                    "type": "regular",
+                    "station_code": "101",
+                    "platform_number": "1",
+                    "train_number": "12951",
+                    "train_name": "Rajdhani Express",
+                    "transcript": "Attention passengers: Train number 12951 Rajdhani Express from New Delhi to Mumbai Central is arriving shortly on platform number 1.",
+                    "source_language": "en",
+                    "created_at": datetime.now().strftime("%H:%M:%S")
+                },
+                {
+                    "id": self._get_next_id(),
+                    "type": "regular",
+                    "station_code": "101",
+                    "platform_number": "4",
+                    "train_number": "12004",
+                    "train_name": "Lucknow Shatabdi",
+                    "transcript": "May I have your attention please: Train number 12004 Lucknow Shatabdi Express is ready for departure from platform number 4.",
+                    "source_language": "en",
+                    "created_at": datetime.now().strftime("%H:%M:%S")
+                }
+            ],
+            "102": [
+                {
+                    "id": self._get_next_id(),
+                    "type": "regular",
+                    "station_code": "102",
+                    "platform_number": "3",
+                    "train_number": "12615",
+                    "train_name": "Grand Trunk Express",
+                    "transcript": "Attention passengers: Train number 12615 Grand Trunk Express from Chennai Central to New Delhi is arriving shortly on platform number 3.",
+                    "source_language": "en",
+                    "created_at": datetime.now().strftime("%H:%M:%S")
+                }
+            ],
+            "103": [
+                {
+                    "id": self._get_next_id(),
+                    "type": "regular",
+                    "station_code": "103",
+                    "platform_number": "2",
+                    "train_number": "12007",
+                    "train_name": "Chennai Shatabdi Express",
+                    "transcript": "May I have your attention please: Train number 12007 Chennai Shatabdi Express from KSR Bengaluru City is ready for departure from platform number 2.",
+                    "source_language": "en",
+                    "created_at": datetime.now().strftime("%H:%M:%S")
+                }
+            ],
+            "104": [
+                {
+                    "id": self._get_next_id(),
+                    "type": "regular",
+                    "station_code": "104",
+                    "platform_number": "5",
+                    "train_number": "12137",
+                    "train_name": "Punjab Mail",
+                    "transcript": "Attention passengers: Train number 12137 Punjab Mail from Mumbai CSMT to Firozpur is arriving shortly on platform number 5.",
+                    "source_language": "en",
+                    "created_at": datetime.now().strftime("%H:%M:%S")
+                }
+            ],
+        }
+        for code, items in seeds.items():
+            self.stations[code]["announcements"].extend(items)
 
     def _get_next_id(self) -> int:
         cur = self.next_id
@@ -105,7 +155,8 @@ class StationStore:
         return cur
 
     def ensure_station(self, code: str):
-        st = code.strip().upper()
+        cleaned = (code or "101").strip().upper()
+        st = STATION_ALIASES.get(cleaned, cleaned)
         if st not in self.stations:
             self.stations[st] = {
                 "name": f"Station {st}",
@@ -259,6 +310,25 @@ def dismiss_alert(station_code: str, alert_id: int):
         "status": "success",
         "message": f"Alert {alert_id} dismissed."
     }
+
+
+class IVRSessionSet(BaseModel):
+    station_code: str
+
+
+@app.post("/api/ivr-session/{call_sid}")
+def set_ivr_session(call_sid: str, req: IVRSessionSet):
+    """Store selected numeric station code for an active Exotel CallSid."""
+    st = store.ensure_station(req.station_code)
+    store.ivr_sessions[call_sid.strip()] = st["code"]
+    return {"status": "success", "call_sid": call_sid.strip(), "station_code": st["code"]}
+
+
+@app.get("/api/ivr-session/{call_sid}")
+def get_ivr_session(call_sid: str):
+    """Retrieve stored numeric station code for an active Exotel CallSid."""
+    code = store.ivr_sessions.get(call_sid.strip())
+    return {"status": "success", "call_sid": call_sid.strip(), "station_code": code}
 
 # Mount static files and serve Announcer UI
 if STATIC_DIR.exists():

@@ -22,7 +22,7 @@ router = APIRouter(prefix="/api/ivr", tags=["ivr"])
 @router.api_route("/incoming", methods=["GET", "POST"])
 async def ivr_incoming(
     request: Request,
-    station: Optional[str] = "NDLS",
+    station: Optional[str] = "101",
     platform: Optional[str] = "1"
 ):
     """
@@ -68,7 +68,7 @@ async def ivr_incoming(
 async def ivr_handle_keypad(
     request: Request,
     Digits: Optional[str] = Form(None),
-    station: Optional[str] = "NDLS",
+    station: Optional[str] = "101",
     platform: Optional[str] = "1"
 ):
     """
@@ -103,7 +103,7 @@ async def ivr_handle_keypad(
     lang_code = lang_info["code"]
     lang_name = lang_info["name"]
 
-    st_code = station.strip().upper()
+    st_code = settings.normalize_station_code(station)
     p_num = platform.strip().upper()
 
     # Look up cached audio in SQLite
@@ -150,7 +150,7 @@ async def ivr_handle_keypad(
 @router.post("/demo-call")
 async def ivr_demo_simulator(
     digit: str = Form(...),
-    station: str = Form("NDLS"),
+    station: str = Form("101"),
     platform: str = Form("1"),
     transcript: Optional[str] = Form(None)
 ):
@@ -164,7 +164,7 @@ async def ivr_demo_simulator(
 
     lang_code = lang_info["code"]
     lang_name = lang_info["name"]
-    station = station.strip().upper() if station else "NDLS"
+    station = settings.normalize_station_code(station)
     platform = platform.strip().upper() if platform else "1"
 
     # Determine what source text to translate

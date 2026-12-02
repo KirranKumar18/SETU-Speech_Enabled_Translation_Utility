@@ -7,7 +7,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,6 +41,10 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Initialize SQLite database schema at import time (ensures serverless cold starts initialize /tmp DB)
+init_db()
+
+
 # Initialize SQLite database schema on startup
 @app.on_event("startup")
 def on_startup():
@@ -52,6 +56,20 @@ def on_startup():
 app.include_router(announcements_router)
 app.include_router(ivr_router)
 app.include_router(exotel_router)
+
+
+# Serve dynamically synthesized audio from writable AUDIO_DIR (e.g. /tmp on Vercel) before StaticFiles fallback
+@app.get("/static/audio/{file_path:path}")
+async def serve_dynamic_audio(file_path: str):
+    clean_rel = file_path.lstrip("/").replace("\\", "/")
+    candidate = (settings.AUDIO_DIR / clean_rel).resolve()
+    if candidate.is_relative_to(settings.AUDIO_DIR.resolve()) and candidate.is_file():
+        return FileResponse(str(candidate))
+    fallback = (settings.STATIC_DIR / "audio" / clean_rel).resolve()
+    if fallback.is_relative_to((settings.STATIC_DIR / "audio").resolve()) and fallback.is_file():
+        return FileResponse(str(fallback))
+    raise HTTPException(status_code=404, detail="Audio file not found")
+
 
 # Mount static folder for audio files & assets
 app.mount("/static", StaticFiles(directory=str(settings.STATIC_DIR)), name="static")

@@ -377,18 +377,18 @@ def rta_sync_announcement(req: RTASyncRequest):
         _processing_lock.discard(tx_hash)
 
 @router.get("/rta-poll")
-def proxy_rta_poll(station_code: str = "NDLS", since_id: int = 0):
-    """Proxy poll endpoint allowing SETU frontend to query port 8001 via port 8000 without CORS issues."""
+def proxy_rta_poll(station_code: str = "101", since_id: int = 0):
+    """Proxy poll endpoint allowing SETU frontend to query Announcer service without CORS issues."""
     import urllib.request
     import json
-    st = station_code.strip().upper()
-    url = f"http://127.0.0.1:8001/api/station/{st}/poll?since_id={since_id}"
+    st = settings.normalize_station_code(station_code)
+    url = f"{settings.ANNOUNCER_URL}/api/station/{st}/poll?since_id={since_id}"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "SETU-Proxy/1.0"})
         with urllib.request.urlopen(req, timeout=4) as response:
             return json.loads(response.read().decode())
     except Exception as e:
-        logger.warning(f"RTA proxy poll failed connecting to port 8001: {e}")
+        logger.warning(f"RTA proxy poll failed connecting to {settings.ANNOUNCER_URL}: {e}")
         return {
             "status": "error",
             "message": f"Could not connect to Station Announcer at {url}: {str(e)}",
@@ -400,18 +400,18 @@ def proxy_rta_poll(station_code: str = "NDLS", since_id: int = 0):
         }
 
 @router.get("/rta-feed")
-def proxy_rta_feed(station_code: str = "NDLS"):
-    """Proxy feed endpoint allowing SETU frontend to retrieve full station feed from port 8001."""
+def proxy_rta_feed(station_code: str = "101"):
+    """Proxy feed endpoint allowing SETU frontend to retrieve full station feed from Announcer service."""
     import urllib.request
     import json
-    st = station_code.strip().upper()
-    url = f"http://127.0.0.1:8001/api/station/{st}/feed"
+    st = settings.normalize_station_code(station_code)
+    url = f"{settings.ANNOUNCER_URL}/api/station/{st}/feed"
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "SETU-Proxy/1.0"})
         with urllib.request.urlopen(req, timeout=4) as response:
             return json.loads(response.read().decode())
     except Exception as e:
-        logger.warning(f"RTA proxy feed failed connecting to port 8001: {e}")
+        logger.warning(f"RTA proxy feed failed connecting to {settings.ANNOUNCER_URL}: {e}")
         return {
             "status": "error",
             "message": f"Could not connect to Station Announcer at {url}: {str(e)}",

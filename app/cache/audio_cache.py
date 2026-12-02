@@ -49,7 +49,7 @@ class ExotelCallLog(Base):
     exophone = Column(String(32), default="")
     digits_pressed = Column(String(16), default="")
     language_code = Column(String(10), default="")
-    station_code = Column(String(20), default="NDLS")
+    station_code = Column(String(20), default="101")
     platform_number = Column(String(20), default="1")
     announcement_id = Column(Integer, nullable=True)
     audio_url = Column(String(512), default="")
@@ -320,7 +320,13 @@ def find_any_cached_translations_by_transcript(
 
         reusable: List[Dict[str, str]] = []
         for cache in announcement.cached_audios:
-            audio_abs = settings.STATIC_DIR / cache.audio_file_path
+            rel_clean = cache.audio_file_path.lstrip("/")
+            if rel_clean.startswith("audio/"):
+                audio_abs = settings.AUDIO_DIR / rel_clean[len("audio/"):]
+                if not audio_abs.exists():
+                    audio_abs = settings.STATIC_DIR / rel_clean
+            else:
+                audio_abs = settings.STATIC_DIR / rel_clean
             if not audio_abs.exists() or audio_abs.stat().st_size == 0:
                 return None
             reusable.append({
@@ -389,7 +395,7 @@ def log_exotel_event(
     exophone: str = "",
     digits_pressed: str = "",
     language_code: str = "",
-    station_code: str = "NDLS",
+    station_code: str = "101",
     platform_number: str = "1",
     announcement_id: Optional[int] = None,
     audio_url: str = "",
@@ -404,7 +410,7 @@ def log_exotel_event(
             exophone=(exophone or "").strip(),
             digits_pressed=(digits_pressed or "").strip(),
             language_code=(language_code or "").strip().lower(),
-            station_code=(station_code or "NDLS").strip().upper(),
+            station_code=(station_code or "101").strip().upper(),
             platform_number=(platform_number or "1").strip().upper(),
             announcement_id=announcement_id,
             audio_url=(audio_url or "").strip(),

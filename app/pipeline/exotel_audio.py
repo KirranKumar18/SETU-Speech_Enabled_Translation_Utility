@@ -7,6 +7,18 @@ from app.config import settings
 logger = logging.getLogger("setu.exotel_audio")
 
 
+def _get_ffmpeg_binary() -> str:
+    """Locate ffmpeg on PATH or fall back to imageio-ffmpeg's bundled binary (for Vercel serverless)."""
+    ffmpeg_bin = shutil.which("ffmpeg")
+    if ffmpeg_bin:
+        return ffmpeg_bin
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:
+        raise RuntimeError(f"ffmpeg binary not found in PATH or imageio-ffmpeg: {exc}") from exc
+
+
 def ensure_exotel_wav(mp3_rel_path: str) -> str:
     """
     Convert a synthesized MP3 audio file under static/ into an Exotel-compliant
@@ -17,7 +29,14 @@ def ensure_exotel_wav(mp3_rel_path: str) -> str:
     if not mp3_rel_path:
         raise ValueError("mp3_rel_path must not be empty.")
 
-    src_path = (settings.STATIC_DIR / mp3_rel_path.lstrip("/")).resolve()
+    rel_clean = mp3_rel_path.lstrip("/")
+    if rel_clean.startswith("audio/"):
+        src_path = (settings.AUDIO_DIR / rel_clean[len("audio/"):]).resolve()
+        if not src_path.exists():
+            src_path = (settings.STATIC_DIR / rel_clean).resolve()
+    else:
+        src_path = (settings.STATIC_DIR / rel_clean).resolve()
+
     if not src_path.exists() or src_path.stat().st_size == 0:
         raise FileNotFoundError(f"Source audio file not found or empty: {src_path}")
 
@@ -29,9 +48,7 @@ def ensure_exotel_wav(mp3_rel_path: str) -> str:
     if dst_path.exists() and dst_path.stat().st_size > 0:
         return rel_wav_path
 
-    ffmpeg_bin = shutil.which("ffmpeg")
-    if not ffmpeg_bin:
-        raise RuntimeError("ffmpeg binary not found in PATH; cannot convert audio for Exotel.")
+    ffmpeg_bin = _get_ffmpeg_binary()
 
     cmd = [
         ffmpeg_bin,

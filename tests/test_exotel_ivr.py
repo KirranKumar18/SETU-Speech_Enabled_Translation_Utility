@@ -63,20 +63,38 @@ class TestExotelIVR(unittest.TestCase):
             capture_output=True,
         )
 
-        # Seed a cached Hindi announcement in the isolated test DB
+        # Seed cached Hindi announcements for numeric station codes 101 and 102
         ann = audio_cache.save_announcement(
-            station_code="NDLS",
+            station_code="101",
             platform_number="1",
             original_transcript="Train 12951 Express is arriving on platform 1.",
             source_language="en",
         )
         audio_cache.save_cached_audio(
             announcement_id=ann.id,
-            station_code="NDLS",
+            station_code="101",
             platform_number="1",
             language_code="hi",
             translated_text="गाड़ी संख्या 12951 एक्सप्रेस प्लेटफॉर्म 1 पर आ रही है।",
             audio_file_path=cls.sample_mp3_rel,
+            synthesis_engine="test-fixture",
+        )
+
+        sample_102_mp3_rel = "audio/102_P1_hi_test5678.mp3"
+        shutil.copyfile(sample_mp3_abs, settings.STATIC_DIR / sample_102_mp3_rel)
+        ann_102 = audio_cache.save_announcement(
+            station_code="102",
+            platform_number="1",
+            original_transcript="Train 12615 Grand Trunk Express is arriving at Chennai.",
+            source_language="en",
+        )
+        audio_cache.save_cached_audio(
+            announcement_id=ann_102.id,
+            station_code="102",
+            platform_number="1",
+            language_code="hi",
+            translated_text="गाड़ी संख्या 12615 ग्रैंड ट्रंक एक्सप्रेस चेन्नई आ रही है।",
+            audio_file_path=sample_102_mp3_rel,
             synthesis_engine="test-fixture",
         )
 
@@ -113,7 +131,50 @@ class TestExotelIVR(unittest.TestCase):
         get_resp = self.client.get("/api/ivr/exotel/welcome")
         self.assertEqual(get_resp.status_code, 200)
         self.assertTrue(get_resp.headers["content-type"].startswith("text/plain"))
-        self.assertIn("For Hindi press 1", get_resp.text)
+        self.assertIn("Please enter your 3 digit station code.", get_resp.text)
+        self.assertNotIn("1 0 1 for New Delhi", get_resp.text)
+
+        lang_resp = self.client.get("/api/ivr/exotel/welcome", params={"step": "language"})
+        self.assertEqual(lang_resp.status_code, 200)
+        self.assertIn("Please select your language.", lang_resp.text)
+        self.assertIn("For Hindi press 1", lang_resp.text)
+        self.assertNotIn("Welcome to SETU", lang_resp.text)
+
+    def test_set_station_then_handle_keypad_uses_selected_station(self):
+        # Step 1: Caller enters station code 102 at Gather 1 -> Passthru /set-station
+        st_resp = self.client.get(
+            "/api/ivr/exotel/set-station",
+            params={"CallSid": "exo-call-102", "Digits": '"102"', "mode": "passthru"},
+        )
+        self.assertEqual(st_resp.status_code, 200)
+        self.assertIn("102", st_resp.text)
+
+        # Invalid station code returns 302 in passthru mode
+        bad_st = self.client.get(
+            "/api/ivr/exotel/set-station",
+            params={"CallSid": "exo-call-badst", "Digits": '"999"', "mode": "passthru"},
+        )
+        self.assertEqual(bad_st.status_code, 302)
+
+        # Step 2: Caller presses 1 at Gather 2 -> Greeting /handle-keypad (no station query param)
+        kp_resp = self.client.get(
+            "/api/ivr/exotel/handle-keypad",
+            params={"CallSid": "exo-call-102", "Digits": '"1"'},
+        )
+        self.assertEqual(kp_resp.status_code, 200)
+        self.assertEqual(
+            kp_resp.text,
+            "https://example-setu.ngrok-free.app/static/audio/exotel/102_P1_hi_test5678.wav",
+        )
+
+    def test_exotel_config_returns_env_number_and_numeric_stations(self):
+        with patch.object(settings, "EXOTEL_PHONE_NUMBER", "08040270135"):
+            resp = self.client.get("/api/ivr/exotel/config")
+        self.assertEqual(resp.status_code, 200)
+        body = resp.json()
+        self.assertEqual(body["exotel_number"], "08040270135")
+        self.assertIn("101", body["station_codes"])
+        self.assertIn("104", body["station_codes"])
 
     def test_handle_keypad_digit_1_quoted_and_play_lookup(self):
         # Exotel frequently sends quoted Digits like '"1"'

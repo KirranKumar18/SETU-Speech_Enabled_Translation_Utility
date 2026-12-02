@@ -33,10 +33,10 @@
                 <div class="station-select-group">
                     <label for="station-code-select">Station Hub:</label>
                     <select id="station-code-select" class="station-dropdown" onchange="switchStation()">
-                        <option value="NDLS">NDLS • New Delhi Junction</option>
-                        <option value="MAS">MAS • Chennai Central</option>
-                        <option value="SBC">SBC • KSR Bengaluru City</option>
-                        <option value="CSMT">CSMT • Mumbai CSMT</option>
+                        <option value="101">101 • New Delhi Junction</option>
+                        <option value="102">102 • Chennai Central</option>
+                        <option value="103">103 • KSR Bengaluru City</option>
+                        <option value="104">104 • Mumbai CSMT</option>
                     </select>
                 </div>
 
@@ -47,9 +47,9 @@
 
                 <div id="station-clock" class="clock-display">10:45:00</div>
 
-                <a href="http://localhost:8000" target="_blank" class="btn-nav-hub" title="Open SETU Multilingual Broadcast Hub on Port 8000">
+                <a id="hub-nav-link" href="https://setu-broadcast-hub.vercel.app" target="_blank" class="btn-nav-hub" title="Open SETU Multilingual Broadcast Hub">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                    SETU Hub (8000)
+                    SETU Hub
                 </a>
             </div>
         </div>
@@ -226,7 +226,10 @@
     <div id="announcer-toast">Announcement broadcasted successfully!</div>
 
     <script>
-        let currentStation = 'NDLS';
+        let currentStation = '101';
+        const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        const hubNav = document.getElementById('hub-nav-link');
+        if (hubNav) hubNav.href = isLocal ? 'http://localhost:8000' : 'https://setu-broadcast-hub.vercel.app';
 
         function updateClock() {
             const now = new Date();

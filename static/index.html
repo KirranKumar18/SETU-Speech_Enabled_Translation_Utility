@@ -30,10 +30,10 @@
                 <div class="station-pill">
                     <label for="station-select">Station Hub:</label>
                     <select id="station-select" onchange="changeStation()">
-                        <option value="NDLS">NDLS • New Delhi Junction</option>
-                        <option value="MAS">MAS • Chennai Central</option>
-                        <option value="SBC">SBC • KSR Bengaluru City</option>
-                        <option value="CSMT">CSMT • Mumbai CSMT</option>
+                        <option value="101">101 • New Delhi Junction</option>
+                        <option value="102">102 • Chennai Central</option>
+                        <option value="103">103 • KSR Bengaluru City</option>
+                        <option value="104">104 • Mumbai CSMT</option>
                     </select>
                 </div>
 
@@ -42,9 +42,9 @@
                     <span id="rta-status-text">LIVE RTA LINKED (PORT 8001)</span>
                 </div>
 
-                <a href="http://localhost:8001" target="_blank" class="btn-nav-link" title="Open Station Announcer Dispatch Console">
+                <a id="announcer-nav-link" href="https://setu-station-announcer.vercel.app" target="_blank" class="btn-nav-link" title="Open Station Announcer Dispatch Console">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                    Station Announcer (8001) ↗
+                    Station Announcer ↗
                 </a>
             </div>
         </div>
@@ -174,8 +174,8 @@
 
                         <div>
                             <div id="phone-status" class="phone-status-text">READY TO CALL</div>
-                            <div id="phone-display" class="phone-main-display">Dial +91-IVR-SETU</div>
-                            <div id="phone-sub" class="phone-sub-display">Press CALL to test IVR hotline</div>
+                            <div id="phone-display" class="phone-main-display">Dial 08040270135</div>
+                            <div id="phone-sub" class="phone-sub-display">Call Exotel IVR or test keypad below</div>
 
                             <!-- Animated Visualizer Waves -->
                             <div class="phone-wave-visualizer" id="phone-visualizer">
@@ -237,6 +237,9 @@
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
                         <span>START IVR DEMO CALL</span>
                     </button>
+                    <div style="text-align: center; margin-top: 10px; font-size: 11px; font-family: var(--font-mono); color: var(--text-secondary);">
+                        Exotel IVR Number: <a id="exotel-hotline-link" href="tel:08040270135" style="color: var(--accent-emerald); text-decoration: none; font-weight: 700;">08040270135</a>
+                    </div>
                 </div>
             </div>
 
@@ -249,8 +252,12 @@
     <audio id="grid-audio-player" style="display: none;"></audio>
 
     <script>
-        let currentStation = 'NDLS';
-        let announcerBaseUrl = 'http://localhost:8001';
+        let currentStation = '101';
+        let exotelHotlineNumber = '08040270135';
+        const isLocalHost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        let announcerBaseUrl = isLocalHost ? 'http://localhost:8001' : 'https://setu-station-announcer.vercel.app';
+        const announcerNav = document.getElementById('announcer-nav-link');
+        if (announcerNav) announcerNav.href = announcerBaseUrl;
         let lastSeenId = 0;
         let lastAlertId = null;
         let isCallActive = false;
@@ -577,8 +584,8 @@
                 btn.classList.remove('active');
                 screen.classList.remove('phone-active');
                 status.innerText = 'READY TO CALL';
-                display.innerText = 'Dial +91-IVR-SETU';
-                sub.innerText = 'Press CALL to test IVR hotline';
+                display.innerText = `Dial ${exotelHotlineNumber}`;
+                sub.innerText = 'Call Exotel IVR or test keypad below';
 
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
@@ -778,6 +785,22 @@
 
         // Initial Load
         window.addEventListener('DOMContentLoaded', async () => {
+            try {
+                const cfgRes = await fetch('/api/ivr/exotel/config');
+                if (cfgRes.ok) {
+                    const cfg = await cfgRes.json();
+                    if (cfg && cfg.exotel_number) {
+                        exotelHotlineNumber = cfg.exotel_number;
+                        const displayEl = document.getElementById('phone-display');
+                        if (displayEl && !isCallActive) displayEl.innerText = `Dial ${exotelHotlineNumber}`;
+                        const hotlineLink = document.getElementById('exotel-hotline-link');
+                        if (hotlineLink) {
+                            hotlineLink.innerText = exotelHotlineNumber;
+                            hotlineLink.href = `tel:${exotelHotlineNumber}`;
+                        }
+                    }
+                }
+            } catch (e) {}
             pullRtaUpdates();
             try {
                 const res = await fetch('/api/announcements');
